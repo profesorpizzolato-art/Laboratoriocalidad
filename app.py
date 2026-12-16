@@ -20,29 +20,31 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 # -----------------------------------------------------------------------------
-# IMPORTACIÓN DE SUBMÓDULOS LOCALES (TODO CON TILDE)
+# IMPORTACIÓN DE SUBMÓDULOS LOCALES (CARPETA 'modules' EN RAÍZ)
+# Si algún archivo interno dentro de 'modules/' tiene tilde (ej. módulo_agua.py),
+# ajustá el nombre de ese archivo en la línea correspondiente.
 # -----------------------------------------------------------------------------
-from módulos.módulo_agua import calcular_indice_langelier, calcular_sst
-from módulos.módulo_calidad import generar_grafico_shewhart
-from módulos.módulo_crudo import (
+from modules.modulo_agua import calcular_indice_langelier, calcular_sst
+from modules.modulo_calidad import generar_grafico_shewhart
+from modules.modulo_crudo import (
     calcular_api_corregido,
     calcular_bsw,
     evaluar_conformidad_crudo,
 )
-from módulos.módulo_emulsiones import (
+from modules.modulo_emulsiones import (
     calcular_costo_tratamiento,
     calcular_eficiencia_deshidratacion,
 )
-from módulos.módulo_evaluacion import generar_caso_examen
-from módulos.módulo_gas import calcular_propiedades_gas
-from módulos.módulo_pdf import generar_pdf_protocolo_analitico
-from módulos.módulo_salinidad import calcular_ptb_sales, evaluar_conforme_sales
-from módulos.módulo_sara import evaluar_estabilidad_asfaltenos
-from módulos.módulo_viscosidad import (
+from modules.modulo_evaluacion import generar_caso_examen
+from modules.modulo_gas import calcular_propiedades_gas
+from modules.modulo_pdf import generar_pdf_protocolo_analitico
+from modules.modulo_salinidad import calcular_ptb_sales, evaluar_conforme_sales
+from modules.modulo_sara import evaluar_estabilidad_asfaltenos
+from modules.modulo_viscosidad import (
     calcular_viscosidad_temperatura,
     evaluar_clasificacion_viscosidad,
 )
-from módulos.módulo_volatilidad import calcular_rvr_estimada, evaluar_flash_point
+from modules.modulo_volatilidad import calcular_rvr_estimada, evaluar_flash_point
 
 # -----------------------------------------------------------------------------
 # CONFIGURACIÓN DE PÁGINA Y ESTILOS
@@ -242,7 +244,7 @@ def exportar_reportes(filas: List[List[Any]], modulo_clave: str) -> None:
                 use_container_width=True,
             )
         else:
-            st.info("Exportación PDF pendiente de configurar en módulo_pdf.py.")
+            st.info("Exportación PDF pendiente de configurar en modulo_pdf.py.")
 
 
 # -----------------------------------------------------------------------------
