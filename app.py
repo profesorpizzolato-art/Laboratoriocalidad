@@ -149,6 +149,22 @@ def invocar_flexible(func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any
         return func(*args)
 
 
+def _extraer_tupla_o_valor(res: Any, cantidad: int = 2, por_defecto: Any = None) -> tuple:
+    if isinstance(res, (tuple, list)):
+        salida = list(res[:cantidad])
+        while len(salida) < cantidad:
+            salida.append(por_defecto)
+        return tuple(salida)
+    if isinstance(res, dict):
+        vals = list(res.values())
+        salida = vals[:cantidad]
+        while len(salida) < cantidad:
+            salida.append(por_defecto)
+        return tuple(salida)
+    salida = [res] + [por_defecto] * (cantidad - 1)
+    return tuple(salida)
+
+
 def construir_excel_bytes(
     filas: List[List[Any]], modulo_nombre: str, ctx: Dict[str, str]
 ) -> bytes:
@@ -284,6 +300,14 @@ st.sidebar.markdown("---")
 opcion_modulo = st.sidebar.radio(
     "Seleccione Módulo de Trabajo:",
     [
+        "1. Crudo: API Corregido, BSW y Conformidad",
+        "2. Agua de Producción / Inyección: LSI y SST (SM 2540 D)",
+        "3. Emulsiones: Eficiencia de Deshidratación y Costo",
+        "4. Salinidad: PTB de Sales y Conformidad",
+        "5. Viscosidad: Relación Temperatura y Clasificación",
+        "6. Volatilidad: RVR Estimada y Flash Point",
+        "7. Gas Natural: Propiedades Operativas",
+        "8. Control de Calidad: Gráfico Shewhart",
         "9. Caracterización SARA y Estabilidad de Asfaltenos",
         "10. Modo Evaluación / Examen Práctico",
     ],
@@ -300,9 +324,338 @@ st.markdown(
 )
 
 # -----------------------------------------------------------------------------
+# MÓDULO 1: CRUDO
+# -----------------------------------------------------------------------------
+if opcion_modulo == "1. Crudo: API Corregido, BSW y Conformidad":
+    st.markdown(
+        '<div class="main-header">🛢️ Módulo 1: Caracterización de Crudo (API, BSW y Conformidad)</div>',
+        unsafe_allow_html=True,
+    )
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+        st.subheader("⚙️ Parámetros de Ensayo")
+        api_obs = st.number_input("API Observado (°API):", min_value=5.0, max_value=70.0, value=24.5, step=0.1, key="m1_api")
+        temp_obs = st.number_input("Temperatura de Ensayo (°C):", min_value=-10.0, max_value=120.0, value=28.0, step=0.5, key="m1_temp")
+        agua_libre_ml = st.number_input("Agua Libre / Sedimento Separado (mL):", min_value=0.0, max_value=100.0, value=1.2, step=0.1, key="m1_agua")
+        muestra_total_ml = st.number_input("Volumen Total de Muestra (mL):", min_value=1.0, max_value=1000.0, value=100.0, step=1.0, key="m1_tot")
+        limite_bsw = st.number_input("Límite Máximo BSW Operativo (%):", min_value=0.05, max_value=25.0, value=1.0, step=0.05, key="m1_lim")
+
+    with col2:
+        st.subheader("📊 Resultados y Conformidad")
+        api_corr = float(_extraer_tupla_o_valor(invocar_flexible(calcular_api_corregido, api_obs, temp_obs), 1, api_obs)[0])
+        bsw_pct = float(_extraer_tupla_o_valor(invocar_flexible(calcular_bsw, agua_libre_ml, muestra_total_ml), 1, (agua_libre_ml / muestra_total_ml) * 100.0)[0])
+        res_conf = invocar_flexible(evaluar_conformidad_crudo, api_corr, bsw_pct, limite_bsw)
+        dictamen_crudo = str(_extraer_tupla_o_valor(res_conf, 1, "Conforme" if bsw_pct <= limite_bsw else "Fuera de Especificación")[0])
+
+        m1, m2 = st.columns(2)
+        m1.metric("API Corregido @ 60°F", f"{api_corr:.2f} °API")
+        m2.metric("BSW Calculado", f"{bsw_pct:.2f} %")
+
+        if "no" in dictamen_crudo.lower() or "fuera" in dictamen_crudo.lower() or bsw_pct > limite_bsw:
+            st.error(f"🚨 {dictamen_crudo}")
+        else:
+            st.success(f"✅ {dictamen_crudo}")
+
+    exportar_reportes(
+        [
+            ["API Corregido (°API)", f"{api_corr:.2f}", "Referencia 60°F", "Calculado"],
+            ["BSW (% v/v)", f"{bsw_pct:.2f}", f"<= {limite_bsw:.2f} %", dictamen_crudo],
+        ],
+        "CRUDO",
+    )
+
+# -----------------------------------------------------------------------------
+# MÓDULO 2: AGUA
+# -----------------------------------------------------------------------------
+elif opcion_modulo == "2. Agua de Producción / Inyección: LSI y SST (SM 2540 D)":
+    st.markdown(
+        '<div class="main-header">💧 Módulo 2: Calidad de Agua — Índice de Langelier (LSI) y SST</div>',
+        unsafe_allow_html=True,
+    )
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+        st.subheader("⚙️ Parámetros Fisicoquímicos")
+        ph_agua = st.number_input("pH Medido:", min_value=3.0, max_value=11.0, value=7.4, step=0.1, key="m2_ph")
+        temp_agua = st.number_input("Temperatura del Agua (°C):", min_value=0.0, max_value=150.0, value=45.0, step=1.0, key="m2_temp")
+        tds_mg_l = st.number_input("Sólidos Disueltos Totales - TDS (mg/L):", min_value=10.0, max_value=300000.0, value=12000.0, step=100.0, key="m2_tds")
+        calcio_mg_l = st.number_input("Calcio como Ca²⁺ (mg/L):", min_value=0.0, max_value=50000.0, value=250.0, step=10.0, key="m2_ca")
+        alc_mg_l = st.number_input("Alcalinidad Total como CaCO₃ (mg/L):", min_value=0.0, max_value=20000.0, value=180.0, step=5.0, key="m2_alc")
+
+        st.markdown("---")
+        st.subheader("🧪 Sólidos Suspendidos Totales (SM 2540 D)")
+        peso_filtro_g = st.number_input("Peso Filtro + Residuo Seco (g):", min_value=0.0, max_value=50.0, value=1.2540, step=0.0005, format="%.4f", key="m2_pf")
+        tara_filtro_g = st.number_input("Peso Filtro Seco Inicial / Tara (g):", min_value=0.0, max_value=50.0, value=1.2480, step=0.0005, format="%.4f", key="m2_tf")
+        vol_muestra_ml = st.number_input("Volumen de Muestra Filtrada (mL):", min_value=1.0, max_value=10000.0, value=250.0, step=10.0, key="m2_vol")
+
+    with col2:
+        st.subheader("📊 Diagnóstico LSI y SST")
+        lsi_val, diag_lsi = _extraer_tupla_o_valor(
+            invocar_flexible(calcular_indice_langelier, ph_agua, temp_agua, tds_mg_l, calcio_mg_l, alc_mg_l),
+            2,
+            "",
+        )
+        lsi_num = float(lsi_val) if lsi_val is not None else 0.0
+        diag_lsi_str = str(diag_lsi) if diag_lsi else (
+            "Incrustante" if lsi_num > 0.3 else ("Corrosiva" if lsi_num < -0.3 else "Balanceada")
+        )
+
+        sst_mg_l = float(
+            _extraer_tupla_o_valor(
+                invocar_flexible(calcular_sst, peso_filtro_g, tara_filtro_g, vol_muestra_ml),
+                1,
+                max(0.0, ((peso_filtro_g - tara_filtro_g) * 1000.0) / (vol_muestra_ml / 1000.0)),
+            )[0]
+        )
+
+        k1, k2 = st.columns(2)
+        k1.metric("Índice de Langelier (LSI)", f"{lsi_num:+.2f}")
+        k2.metric("SST (mg/L)", f"{sst_mg_l:.2f} mg/L")
+
+        if abs(lsi_num) <= 0.3:
+            st.success(f"✅ LSI: {diag_lsi_str}")
+        elif lsi_num > 0.3:
+            st.warning(f"⚠️ LSI: {diag_lsi_str} (Riesgo de incrustación CaCO₃)")
+        else:
+            st.error(f"🚨 LSI: {diag_lsi_str} (Riesgo de corrosión)")
+
+        if sst_mg_l > 5.0:
+            st.warning(f"⚠️ SST en {sst_mg_l:.2f} mg/L — Evaluar filtración / inyección en formación.")
+        else:
+            st.success(f"✅ SST en {sst_mg_l:.2f} mg/L dentro de rango operativo habitual.")
+
+    exportar_reportes(
+        [
+            ["Índice de Langelier (LSI)", f"{lsi_num:+.2f}", "-0.30 a +0.30", diag_lsi_str],
+            ["Sólidos Suspendidos Totales (mg/L)", f"{sst_mg_l:.2f}", "<= 5.00 mg/L (ref. inyección)", "Evaluado"],
+        ],
+        "AGUA",
+    )
+
+# -----------------------------------------------------------------------------
+# MÓDULO 3: EMULSIONES
+# -----------------------------------------------------------------------------
+elif opcion_modulo == "3. Emulsiones: Eficiencia de Deshidratación y Costo":
+    st.markdown(
+        '<div class="main-header">⚗️ Módulo 3: Tratamiento de Emulsiones (Deshidratación y Costo)</div>',
+        unsafe_allow_html=True,
+    )
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+        st.subheader("⚙️ Parámetros de Planta / Tratadora")
+        bsw_entrada = st.number_input("BSW de Entrada (%):", min_value=0.0, max_value=95.0, value=18.0, step=0.5, key="m3_bsw_in")
+        bsw_salida = st.number_input("BSW de Salida (%):", min_value=0.0, max_value=95.0, value=0.8, step=0.1, key="m3_bsw_out")
+        caudal_bpd = st.number_input("Caudal de Líquido / Crudo (bbl/d):", min_value=1.0, max_value=500000.0, value=2500.0, step=50.0, key="m3_q")
+        ppm_quimico = st.number_input("Dosificación Demulsificante (ppm):", min_value=0.0, max_value=1000.0, value=35.0, step=1.0, key="m3_ppm")
+        precio_usd_l = st.number_input("Costo Químico (USD / L):", min_value=0.0, max_value=100.0, value=4.5, step=0.1, key="m3_cost")
+
+    with col2:
+        st.subheader("📊 Eficiencia y Costo Operativo")
+        efic_pct = float(_extraer_tupla_o_valor(invocar_flexible(calcular_eficiencia_deshidratacion, bsw_entrada, bsw_salida), 1, 0.0)[0])
+        costo_usd_dia = float(_extraer_tupla_o_valor(invocar_flexible(calcular_costo_tratamiento, caudal_bpd, ppm_quimico, precio_usd_l), 1, 0.0)[0])
+
+        c_m1, c_m2 = st.columns(2)
+        c_m1.metric("Eficiencia Deshidratación", f"{efic_pct:.2f} %")
+        c_m2.metric("Costo Químico Diario", f"USD {costo_usd_dia:,.2f} / día")
+
+    exportar_reportes(
+        [
+            ["Eficiencia de Deshidratación (%)", f"{efic_pct:.2f}", "> 90 % (ref.)", "Calculado"],
+            ["Costo de Tratamiento (USD/día)", f"{costo_usd_dia:,.2f}", "Control Presupuestario", "Operativo"],
+        ],
+        "EMULSIONES",
+    )
+
+# -----------------------------------------------------------------------------
+# MÓDULO 4: SALINIDAD
+# -----------------------------------------------------------------------------
+elif opcion_modulo == "4. Salinidad: PTB de Sales y Conformidad":
+    st.markdown(
+        '<div class="main-header">🧂 Módulo 4: Salinidad del Crudo (PTB de Sales y Conformidad)</div>',
+        unsafe_allow_html=True,
+    )
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+        st.subheader("⚙️ Datos de Ensayo de Cloruros / Sales")
+        cloruros_mg_l = st.number_input("Concentración de Cloruros (mg/L Cl⁻):", min_value=0.0, max_value=250000.0, value=45.0, step=1.0, key="m4_cl")
+        corte_agua_pct = st.number_input("Corte de Agua / BSW (%):", min_value=0.0, max_value=100.0, value=0.5, step=0.1, key="m4_cw")
+        limite_ptb = st.number_input("Límite Máximo de Sales (PTB - lb/1000 bbl):", min_value=1.0, max_value=500.0, value=10.0, step=1.0, key="m4_lim")
+
+    with col2:
+        st.subheader("📊 Resultado PTB y Dictamen")
+        ptb_val = float(_extraer_tupla_o_valor(invocar_flexible(calcular_ptb_sales, cloruros_mg_l, corte_agua_pct), 1, 0.0)[0])
+        res_sal = invocar_flexible(evaluar_conforme_sales, ptb_val, limite_ptb)
+        dictamen_sal = str(_extraer_tupla_o_valor(res_sal, 1, "Conforme" if ptb_val <= limite_ptb else "Fuera de Especificación")[0])
+
+        st.metric("Contenido de Sales (PTB)", f"{ptb_val:.2f} lb/1000 bbl")
+        if ptb_val <= limite_ptb and "no" not in dictamen_sal.lower() and "fuera" not in dictamen_sal.lower():
+            st.success(f"✅ {dictamen_sal}")
+        else:
+            st.error(f"🚨 {dictamen_sal}")
+
+    exportar_reportes(
+        [["Sales Equivalentes (PTB)", f"{ptb_val:.2f}", f"<= {limite_ptb:.2f} PTB", dictamen_sal]],
+        "SALINIDAD",
+    )
+
+# -----------------------------------------------------------------------------
+# MÓDULO 5: VISCOSIDAD
+# -----------------------------------------------------------------------------
+elif opcion_modulo == "5. Viscosidad: Relación Temperatura y Clasificación":
+    st.markdown(
+        '<div class="main-header">🍯 Módulo 5: Viscosidad Cinemática y Clasificación</div>',
+        unsafe_allow_html=True,
+    )
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+        st.subheader("⚙️ Condiciones de Ensayo")
+        visc_ref = st.number_input("Viscosidad de Referencia (cSt):", min_value=0.1, max_value=50000.0, value=45.0, step=0.5, key="m5_vref")
+        temp_ref = st.number_input("Temperatura de Referencia (°C):", min_value=-20.0, max_value=200.0, value=40.0, step=1.0, key="m5_tref")
+        temp_obj = st.number_input("Temperatura Objetivo (°C):", min_value=-20.0, max_value=200.0, value=60.0, step=1.0, key="m5_tobj")
+
+    with col2:
+        st.subheader("📊 Viscosidad a Temperatura Objetivo")
+        visc_obj = float(_extraer_tupla_o_valor(invocar_flexible(calcular_viscosidad_temperatura, visc_ref, temp_ref, temp_obj), 1, visc_ref)[0])
+        res_visc = invocar_flexible(evaluar_clasificacion_viscosidad, visc_obj)
+        clasif_visc = str(_extraer_tupla_o_valor(res_visc, 1, "Evaluada")[0])
+
+        st.metric(f"Viscosidad @ {temp_obj:.1f} °C", f"{visc_obj:.2f} cSt")
+        st.info(f"📌 Clasificación: **{clasif_visc}**")
+
+    exportar_reportes(
+        [[f"Viscosidad @ {temp_obj:.1f} °C (cSt)", f"{visc_obj:.2f}", f"Ref: {visc_ref:.2f} cSt @ {temp_ref:.1f}°C", clasif_visc]],
+        "VISCOSIDAD",
+    )
+
+# -----------------------------------------------------------------------------
+# MÓDULO 6: VOLATILIDAD
+# -----------------------------------------------------------------------------
+elif opcion_modulo == "6. Volatilidad: RVR Estimada y Flash Point":
+    st.markdown(
+        '<div class="main-header">🔥 Módulo 6: Volatilidad — RVR Estimada y Punto de Inflamación</div>',
+        unsafe_allow_html=True,
+    )
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+        st.subheader("⚙️ Parámetros de Volatilidad")
+        api_vol = st.number_input("Gravedad API (°API):", min_value=5.0, max_value=90.0, value=38.0, step=0.5, key="m6_api")
+        temp_dest = st.number_input("Temperatura de Ensayo / Destilación (°C):", min_value=-20.0, max_value=300.0, value=37.8, step=0.5, key="m6_td")
+        fp_medido = st.number_input("Flash Point Medido (°C):", min_value=-50.0, max_value=350.0, value=28.0, step=0.5, key="m6_fp")
+
+    with col2:
+        st.subheader("📊 RVR y Seguridad por Flash Point")
+        rvr_psi = float(_extraer_tupla_o_valor(invocar_flexible(calcular_rvr_estimada, api_vol, temp_dest), 1, 0.0)[0])
+        res_fp = invocar_flexible(evaluar_flash_point, fp_medido)
+        diag_fp = str(_extraer_tupla_o_valor(res_fp, 1, "Evaluado")[0])
+
+        k1, k2 = st.columns(2)
+        k1.metric("RVR Estimada", f"{rvr_psi:.2f} psi")
+        k2.metric("Flash Point", f"{fp_medido:.1f} °C")
+
+        if fp_medido < 37.8:
+            st.error(f"🚨 {diag_fp} (Riesgo inflamable / líquido Clase I)")
+        else:
+            st.warning(f"⚠️ {diag_fp}")
+
+    exportar_reportes(
+        [
+            ["RVR Estimada (psi)", f"{rvr_psi:.2f}", "Control de Transporte / Almacenaje", "Estimado"],
+            ["Flash Point (°C)", f"{fp_medido:.1f}", "Referencia NFPA / Norma", diag_fp],
+        ],
+        "VOLATILIDAD",
+    )
+
+# -----------------------------------------------------------------------------
+# MÓDULO 7: GAS
+# -----------------------------------------------------------------------------
+elif opcion_modulo == "7. Gas Natural: Propiedades Operativas":
+    st.markdown(
+        '<div class="main-header">⛽ Módulo 7: Propiedades de Gas Natural</div>',
+        unsafe_allow_html=True,
+    )
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+        st.subheader("⚙️ Condiciones y Composición")
+        sg_gas = st.number_input("Gravedad Específica del Gas (SG, aire=1):", min_value=0.50, max_value=2.50, value=0.65, step=0.01, key="m7_sg")
+        pres_psia = st.number_input("Presión Operativa (psia):", min_value=14.7, max_value=10000.0, value=1200.0, step=10.0, key="m7_p")
+        temp_r = st.number_input("Temperatura (°F):", min_value=-40.0, max_value=400.0, value=110.0, step=1.0, key="m7_t")
+
+    with col2:
+        st.subheader("📊 Resultados Calculados")
+        res_gas = invocar_flexible(calcular_propiedades_gas, sg_gas, pres_psia, temp_r)
+        if isinstance(res_gas, dict):
+            st.json(res_gas)
+            filas_gas = [[str(k), str(v), "Condición Operativa", "OK"] for k, v in res_gas.items()]
+        elif isinstance(res_gas, (tuple, list)):
+            for idx, val in enumerate(res_gas, start=1):
+                st.metric(f"Parámetro {idx}", f"{val:.4f}" if isinstance(val, (int, float)) else str(val))
+            filas_gas = [[f"Parámetro {idx}", str(val), "Condición Operativa", "OK"] for idx, val in enumerate(res_gas, start=1)]
+        else:
+            st.metric("Resultado Principal", f"{res_gas:.4f}" if isinstance(res_gas, (int, float)) else str(res_gas))
+            filas_gas = [["Propiedad Gas", str(res_gas), "Condición Operativa", "OK"]]
+
+    exportar_reportes(filas_gas, "GAS")
+
+# -----------------------------------------------------------------------------
+# MÓDULO 8: CALIDAD / SHEWHART
+# -----------------------------------------------------------------------------
+elif opcion_modulo == "8. Control de Calidad: Gráfico Shewhart":
+    st.markdown(
+        '<div class="main-header">📈 Módulo 8: Control Estadístico de Procesos (Gráfico Shewhart)</div>',
+        unsafe_allow_html=True,
+    )
+    col1, col2 = st.columns([1, 2])
+
+    with col1:
+        st.subheader("⚙️ Serie de Datos de Laboratorio")
+        serie_txt = st.text_area(
+            "Ingrese valores separados por coma o salto de línea:",
+            value="10.1, 9.9, 10.2, 10.0, 9.8, 10.3, 10.1, 9.9, 10.0, 10.2",
+            height=130,
+            key="m8_vals",
+        )
+        try:
+            valores = [
+                float(x.strip().replace(",", "."))
+                for x in serie_txt.replace("\n", ",").split(",")
+                if x.strip()
+            ]
+        except ValueError:
+            valores = []
+            st.error("Revise el formato numérico de los datos ingresados.")
+
+    with col2:
+        st.subheader("📊 Carta de Control Shewhart")
+        if len(valores) >= 2:
+            fig_sh = invocar_flexible(generar_grafico_shewhart, valores)
+            if fig_sh is not None:
+                st.plotly_chart(fig_sh, use_container_width=True)
+            else:
+                st.info("La función generar_grafico_shewhart no devolvió una figura.")
+            media_v = float(np.mean(valores))
+            std_v = float(np.std(valores, ddof=1))
+            st.caption(f"n = {len(valores)} | Media = {media_v:.3f} | Desvío estándar (s) = {std_v:.3f}")
+        else:
+            st.warning("Ingrese al menos 2 valores numéricos para generar el gráfico.")
+
+    exportar_reportes(
+        [
+            ["Cantidad de muestras (n)", str(len(valores)), ">= 2", "OK" if len(valores) >= 2 else "Insuficiente"],
+            ["Media muestral", f"{np.mean(valores):.3f}" if valores else "N/A", "Línea Central", "Calculado"],
+        ],
+        "CALIDAD",
+    )
+
+# -----------------------------------------------------------------------------
 # MÓDULO 9: CARACTERIZACIÓN SARA E ÍNDICE CII
 # -----------------------------------------------------------------------------
-if opcion_modulo == "9. Caracterización SARA y Estabilidad de Asfaltenos":
+elif opcion_modulo == "9. Caracterización SARA y Estabilidad de Asfaltenos":
     st.markdown(
         '<div class="main-header">🧬 Módulo 9: Caracterización SARA e Índice CII</div>',
         unsafe_allow_html=True,
