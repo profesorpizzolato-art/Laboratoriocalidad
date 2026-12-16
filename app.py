@@ -23,7 +23,7 @@ if BASE_DIR not in sys.path:
 # IMPORTACIÓN DE SUBMÓDULOS LOCALES
 # (Ajustá 'módulos' / 'módulo_agua' si en tu rama activa están sin tilde)
 # -----------------------------------------------------------------------------
-from módulos.módulo_agua import calcular_indice_langelier, calcular_sst
+from modulos.modulo_agua import calcular_indice_langelier, calcular_sst
 from módulos.módulo_calidad import generar_grafico_shewhart
 from módulos.módulo_crudo import (
     calcular_api_corregido,
