@@ -1,4 +1,3 @@
-import base64
 import inspect
 import io
 import os
@@ -21,8 +20,6 @@ if BASE_DIR not in sys.path:
 
 # -----------------------------------------------------------------------------
 # IMPORTACIÓN DE SUBMÓDULOS LOCALES (CARPETA 'modules' EN RAÍZ)
-# Si algún archivo interno dentro de 'modules/' tiene tilde (ej. módulo_agua.py),
-# ajustá el nombre de ese archivo en la línea correspondiente.
 # -----------------------------------------------------------------------------
 from modules.modulo_agua import calcular_indice_langelier, calcular_sst
 from modules.modulo_calidad import generar_grafico_shewhart
@@ -243,7 +240,7 @@ def exportar_reportes(filas: List[List[Any]], modulo_clave: str) -> None:
                 file_name=f"{nombre_base}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 key=f"dl_xlsx_{modulo_clave}",
-                use_container_width=True,
+                width="stretch",
             )
         except Exception as exc:
             st.info(f"Exportación Excel no disponible ({exc}).")
@@ -257,7 +254,7 @@ def exportar_reportes(filas: List[List[Any]], modulo_clave: str) -> None:
                 file_name=f"{nombre_base}.pdf",
                 mime="application/pdf",
                 key=f"dl_pdf_{modulo_clave}",
-                use_container_width=True,
+                width="stretch",
             )
         else:
             st.info("Exportación PDF pendiente de configurar en modulo_pdf.py.")
@@ -268,7 +265,7 @@ def exportar_reportes(filas: List[List[Any]], modulo_clave: str) -> None:
 # -----------------------------------------------------------------------------
 logo_path = os.path.join(BASE_DIR, "logo_menfa.png")
 if os.path.exists(logo_path):
-    st.sidebar.image(logo_path, use_container_width=True)
+    st.sidebar.image(logo_path, width="stretch")
 else:
     st.sidebar.warning("⚠️ Recordá guardar 'logo_menfa.png' en la carpeta raíz del proyecto.")
 
@@ -344,9 +341,19 @@ if opcion_modulo == "1. Crudo: API Corregido, BSW y Conformidad":
     with col2:
         st.subheader("📊 Resultados y Conformidad")
         api_corr = float(_extraer_tupla_o_valor(invocar_flexible(calcular_api_corregido, api_obs, temp_obs), 1, api_obs)[0])
-        bsw_pct = float(_extraer_tupla_o_valor(invocar_flexible(calcular_bsw, agua_libre_ml, muestra_total_ml), 1, (agua_libre_ml / muestra_total_ml) * 100.0)[0])
+        bsw_pct = float(
+            _extraer_tupla_o_valor(
+                invocar_flexible(calcular_bsw, agua_libre_ml, muestra_total_ml),
+                1,
+                (agua_libre_ml / muestra_total_ml) * 100.0,
+            )[0]
+        )
         res_conf = invocar_flexible(evaluar_conformidad_crudo, api_corr, bsw_pct, limite_bsw)
-        dictamen_crudo = str(_extraer_tupla_o_valor(res_conf, 1, "Conforme" if bsw_pct <= limite_bsw else "Fuera de Especificación")[0])
+        dictamen_crudo = str(
+            _extraer_tupla_o_valor(
+                res_conf, 1, "Conforme" if bsw_pct <= limite_bsw else "Fuera de Especificación"
+            )[0]
+        )
 
         m1, m2 = st.columns(2)
         m1.metric("API Corregido @ 60°F", f"{api_corr:.2f} °API")
@@ -453,8 +460,16 @@ elif opcion_modulo == "3. Emulsiones: Eficiencia de Deshidratación y Costo":
 
     with col2:
         st.subheader("📊 Eficiencia y Costo Operativo")
-        efic_pct = float(_extraer_tupla_o_valor(invocar_flexible(calcular_eficiencia_deshidratacion, bsw_entrada, bsw_salida), 1, 0.0)[0])
-        costo_usd_dia = float(_extraer_tupla_o_valor(invocar_flexible(calcular_costo_tratamiento, caudal_bpd, ppm_quimico, precio_usd_l), 1, 0.0)[0])
+        efic_pct = float(
+            _extraer_tupla_o_valor(
+                invocar_flexible(calcular_eficiencia_deshidratacion, bsw_entrada, bsw_salida), 1, 0.0
+            )[0]
+        )
+        costo_usd_dia = float(
+            _extraer_tupla_o_valor(
+                invocar_flexible(calcular_costo_tratamiento, caudal_bpd, ppm_quimico, precio_usd_l), 1, 0.0
+            )[0]
+        )
 
         c_m1, c_m2 = st.columns(2)
         c_m1.metric("Eficiencia Deshidratación", f"{efic_pct:.2f} %")
@@ -486,9 +501,17 @@ elif opcion_modulo == "4. Salinidad: PTB de Sales y Conformidad":
 
     with col2:
         st.subheader("📊 Resultado PTB y Dictamen")
-        ptb_val = float(_extraer_tupla_o_valor(invocar_flexible(calcular_ptb_sales, cloruros_mg_l, corte_agua_pct), 1, 0.0)[0])
+        ptb_val = float(
+            _extraer_tupla_o_valor(
+                invocar_flexible(calcular_ptb_sales, cloruros_mg_l, corte_agua_pct), 1, 0.0
+            )[0]
+        )
         res_sal = invocar_flexible(evaluar_conforme_sales, ptb_val, limite_ptb)
-        dictamen_sal = str(_extraer_tupla_o_valor(res_sal, 1, "Conforme" if ptb_val <= limite_ptb else "Fuera de Especificación")[0])
+        dictamen_sal = str(
+            _extraer_tupla_o_valor(
+                res_sal, 1, "Conforme" if ptb_val <= limite_ptb else "Fuera de Especificación"
+            )[0]
+        )
 
         st.metric("Contenido de Sales (PTB)", f"{ptb_val:.2f} lb/1000 bbl")
         if ptb_val <= limite_ptb and "no" not in dictamen_sal.lower() and "fuera" not in dictamen_sal.lower():
@@ -506,28 +529,60 @@ elif opcion_modulo == "4. Salinidad: PTB de Sales y Conformidad":
 # -----------------------------------------------------------------------------
 elif opcion_modulo == "5. Viscosidad: Relación Temperatura y Clasificación":
     st.markdown(
-        '<div class="main-header">🍯 Módulo 5: Viscosidad Cinemática y Clasificación</div>',
+        '<div class="main-header">🍯 Módulo 5: Viscosidad Cinemática y Clasificación (ASTM D341 / Walther)</div>',
         unsafe_allow_html=True,
     )
     col1, col2 = st.columns([1, 1])
 
     with col1:
-        st.subheader("⚙️ Condiciones de Ensayo")
-        visc_ref = st.number_input("Viscosidad de Referencia (cSt):", min_value=0.1, max_value=50000.0, value=45.0, step=0.5, key="m5_vref")
-        temp_ref = st.number_input("Temperatura de Referencia (°C):", min_value=-20.0, max_value=200.0, value=40.0, step=1.0, key="m5_tref")
-        temp_obj = st.number_input("Temperatura Objetivo (°C):", min_value=-20.0, max_value=200.0, value=60.0, step=1.0, key="m5_tobj")
+        st.subheader("⚙️ Condiciones de Ensayo (Dos Puntos)")
+        v1_ref = st.number_input("Viscosidad 1 - v₁ (cP / cSt):", min_value=0.1, max_value=100000.0, value=120.0, step=1.0, key="m5_v1")
+        t1_ref = st.number_input("Temperatura 1 - T₁ (°C):", min_value=-20.0, max_value=250.0, value=40.0, step=1.0, key="m5_t1")
+        v2_ref = st.number_input("Viscosidad 2 - v₂ (cP / cSt):", min_value=0.1, max_value=100000.0, value=45.0, step=1.0, key="m5_v2")
+        t2_ref = st.number_input("Temperatura 2 - T₂ (°C):", min_value=-20.0, max_value=250.0, value=60.0, step=1.0, key="m5_t2")
+        t_obj_c = st.number_input("Temperatura Objetivo - T_obj (°C):", min_value=-20.0, max_value=250.0, value=25.0, step=1.0, key="m5_tobj")
 
     with col2:
         st.subheader("📊 Viscosidad a Temperatura Objetivo")
-        visc_obj = float(_extraer_tupla_o_valor(invocar_flexible(calcular_viscosidad_temperatura, visc_ref, temp_ref, temp_obj), 1, visc_ref)[0])
-        res_visc = invocar_flexible(evaluar_clasificacion_viscosidad, visc_obj)
-        clasif_visc = str(_extraer_tupla_o_valor(res_visc, 1, "Evaluada")[0])
+        visc_obj = float(
+            _extraer_tupla_o_valor(
+                invocar_flexible(calcular_viscosidad_temperatura, v1_ref, t1_ref, v2_ref, t2_ref, t_obj_c),
+                1,
+                v1_ref,
+            )[0]
+        )
+        clasif_visc, rec_visc = _extraer_tupla_o_valor(
+            invocar_flexible(evaluar_clasificacion_viscosidad, visc_obj),
+            2,
+            "",
+        )
+        clasif_str = str(clasif_visc or "Evaluada")
+        rec_str = str(rec_visc or "")
 
-        st.metric(f"Viscosidad @ {temp_obj:.1f} °C", f"{visc_obj:.2f} cSt")
-        st.info(f"📌 Clasificación: **{clasif_visc}**")
+        st.metric(f"Viscosidad Estimada @ {t_obj_c:.1f} °C", f"{visc_obj:.2f} cP / cSt")
+
+        if visc_obj > 500:
+            st.error(f"🚨 **{clasif_str}** — {rec_str}")
+        elif visc_obj > 150:
+            st.warning(f"⚠️ **{clasif_str}** — {rec_str}")
+        else:
+            st.success(f"✅ **{clasif_str}** — {rec_str}")
 
     exportar_reportes(
-        [[f"Viscosidad @ {temp_obj:.1f} °C (cSt)", f"{visc_obj:.2f}", f"Ref: {visc_ref:.2f} cSt @ {temp_ref:.1f}°C", clasif_visc]],
+        [
+            [
+                f"Viscosidad @ {t_obj_c:.1f} °C",
+                f"{visc_obj:.2f}",
+                f"Ref: {v1_ref:.1f}@{t1_ref:.0f}°C / {v2_ref:.1f}@{t2_ref:.0f}°C",
+                clasif_str,
+            ],
+            [
+                "Recomendación Operativa",
+                rec_str or "Sin observación",
+                "Transporte / Bombeo",
+                clasif_str,
+            ],
+        ],
         "VISCOSIDAD",
     )
 
@@ -549,7 +604,11 @@ elif opcion_modulo == "6. Volatilidad: RVR Estimada y Flash Point":
 
     with col2:
         st.subheader("📊 RVR y Seguridad por Flash Point")
-        rvr_psi = float(_extraer_tupla_o_valor(invocar_flexible(calcular_rvr_estimada, api_vol, temp_dest), 1, 0.0)[0])
+        rvr_psi = float(
+            _extraer_tupla_o_valor(
+                invocar_flexible(calcular_rvr_estimada, api_vol, temp_dest), 1, 0.0
+            )[0]
+        )
         res_fp = invocar_flexible(evaluar_flash_point, fp_medido)
         diag_fp = str(_extraer_tupla_o_valor(res_fp, 1, "Evaluado")[0])
 
@@ -595,9 +654,15 @@ elif opcion_modulo == "7. Gas Natural: Propiedades Operativas":
         elif isinstance(res_gas, (tuple, list)):
             for idx, val in enumerate(res_gas, start=1):
                 st.metric(f"Parámetro {idx}", f"{val:.4f}" if isinstance(val, (int, float)) else str(val))
-            filas_gas = [[f"Parámetro {idx}", str(val), "Condición Operativa", "OK"] for idx, val in enumerate(res_gas, start=1)]
+            filas_gas = [
+                [f"Parámetro {idx}", str(val), "Condición Operativa", "OK"]
+                for idx, val in enumerate(res_gas, start=1)
+            ]
         else:
-            st.metric("Resultado Principal", f"{res_gas:.4f}" if isinstance(res_gas, (int, float)) else str(res_gas))
+            st.metric(
+                "Resultado Principal",
+                f"{res_gas:.4f}" if isinstance(res_gas, (int, float)) else str(res_gas),
+            )
             filas_gas = [["Propiedad Gas", str(res_gas), "Condición Operativa", "OK"]]
 
     exportar_reportes(filas_gas, "GAS")
@@ -633,11 +698,18 @@ elif opcion_modulo == "8. Control de Calidad: Gráfico Shewhart":
     with col2:
         st.subheader("📊 Carta de Control Shewhart")
         if len(valores) >= 2:
-            fig_sh = invocar_flexible(generar_grafico_shewhart, valores)
-            if fig_sh is not None:
-                st.plotly_chart(fig_sh, use_container_width=True)
+            res_sh = invocar_flexible(generar_grafico_shewhart, valores)
+            fig_sh = res_sh[0] if isinstance(res_sh, (tuple, list)) and len(res_sh) > 0 else res_sh
+
+            if isinstance(fig_sh, (go.Figure, dict)):
+                st.plotly_chart(fig_sh, width="stretch")
+            elif hasattr(fig_sh, "savefig"):
+                st.pyplot(fig_sh, width="stretch")
+            elif fig_sh is not None:
+                st.write(fig_sh)
             else:
                 st.info("La función generar_grafico_shewhart no devolvió una figura.")
+
             media_v = float(np.mean(valores))
             std_v = float(np.std(valores, ddof=1))
             st.caption(f"n = {len(valores)} | Media = {media_v:.3f} | Desvío estándar (s) = {std_v:.3f}")
@@ -698,7 +770,11 @@ elif opcion_modulo == "9. Caracterización SARA y Estabilidad de Asfaltenos":
             diag_sara = ""
 
         if not diag_sara:
-            diag_sara = "Estable" if cii < 0.7 else ("Precaución" if cii <= 0.9 else "Inestable / Riesgo Asfaltenos")
+            diag_sara = (
+                "Estable"
+                if cii < 0.7
+                else ("Precaución" if cii <= 0.9 else "Inestable / Riesgo Asfaltenos")
+            )
 
         st.metric("Índice Inestabilidad Coloidal (CII)", f"{cii:.2f}")
         if cii < 0.7:
@@ -715,7 +791,7 @@ elif opcion_modulo == "9. Caracterización SARA y Estabilidad de Asfaltenos":
             }
         )
         fig_sara = px.pie(df_sara, names="Fracción", values="Porcentaje", title="Distribución SARA")
-        st.plotly_chart(fig_sara, use_container_width=True)
+        st.plotly_chart(fig_sara, width="stretch")
 
     exportar_reportes(
         [["Índice CII", f"{cii:.2f}", "< 0.70 (Estable)", diag_sara]],
@@ -739,7 +815,7 @@ elif opcion_modulo == "10. Modo Evaluación / Examen Práctico":
         st.subheader(f"📌 {st.session_state.caso_actual.get('titulo', 'Caso Práctico')}")
         st.caption(f"Módulo Evaluado: **{st.session_state.caso_actual.get('modulo', 'General')}**")
     with c_top2:
-        if st.button("🎲 Siguiente Caso", use_container_width=True, key="m10_next"):
+        if st.button("🎲 Siguiente Caso", width="stretch", key="m10_next"):
             st.session_state.caso_actual = invocar_flexible(generar_caso_examen)
             st.rerun()
 
@@ -799,4 +875,4 @@ elif opcion_modulo == "10. Modo Evaluación / Examen Práctico":
         k2.metric("Aciertos", aciertos)
         k3.metric("Efectividad", f"{efectividad:.1f}%")
 
-        st.dataframe(df_hist, use_container_width=True, hide_index=True)
+        st.dataframe(df_hist, width="stretch", hide_index=True)
