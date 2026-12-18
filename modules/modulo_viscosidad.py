@@ -1,59 +1,62 @@
-# --- MÓDULO 5: VISCOSIDAD ---
-elif opcion_modulo == "5. Viscosidad: Relación Temperatura y Clasificación":
-    st.markdown(
-        '<div class="main-header">🍯 Módulo 5: Viscosidad Cinemática y Clasificación (ASTM D341 / Walther)</div>',
-        unsafe_allow_html=True,
-    )
-    col1, col2 = st.columns([1, 1])
+import numpy as np
 
-    with col1:
-        st.subheader("⚙️ Condiciones de Ensayo (Dos Puntos)")
-        v1_ref = st.number_input("Viscosidad 1 - v₁ (cP / cSt):", min_value=0.1, max_value=100000.0, value=120.0, step=1.0, key="m5_v1")
-        t1_ref = st.number_input("Temperatura 1 - T₁ (°C):", min_value=-20.0, max_value=250.0, value=40.0, step=1.0, key="m5_t1")
-        v2_ref = st.number_input("Viscosidad 2 - v₂ (cP / cSt):", min_value=0.1, max_value=100000.0, value=45.0, step=1.0, key="m5_v2")
-        t2_ref = st.number_input("Temperatura 2 - T₂ (°C):", min_value=-20.0, max_value=250.0, value=60.0, step=1.0, key="m5_t2")
-        t_obj_c = st.number_input("Temperatura Objetivo - T_obj (°C):", min_value=-20.0, max_value=250.0, value=25.0, step=1.0, key="m5_tobj")
 
-    with col2:
-        st.subheader("📊 Viscosidad a Temperatura Objetivo")
-        visc_obj = float(
-            _extraer_tupla_o_valor(
-                invocar_flexible(calcular_viscosidad_temperatura, v1_ref, t1_ref, v2_ref, t2_ref, t_obj_c),
-                1,
-                v1_ref,
-            )[0]
+def calcular_viscosidad_temperatura(
+    v1: float, t1_c: float, v2: float, t2_c: float, t_obj_c: float
+) -> float:
+    """
+    Estima la viscosidad (cP/cSt) a una temperatura objetivo (t_obj_c)
+    usando la relación logarítmica de Walther (ASTM D341).
+    """
+    try:
+        t1_k = t1_c + 273.15
+        t2_k = t2_c + 273.15
+        t_obj_k = t_obj_c + 273.15
+
+        if t1_k == t2_k or v1 <= 0 or v2 <= 0:
+            return float(round(v1, 2))
+
+        log_v1 = np.log10(np.log10(v1 + 0.7))
+        log_v2 = np.log10(np.log10(v2 + 0.7))
+        log_t1 = np.log10(t1_k)
+        log_t2 = np.log10(t2_k)
+
+        b = (log_v1 - log_v2) / (log_t2 - log_t1)
+        a = log_v1 + b * log_t1
+
+        log_v_obj = a - b * np.log10(t_obj_k)
+        viscosidad_estimada = (10 ** (10 ** log_v_obj)) - 0.7
+
+        if np.isnan(viscosidad_estimada) or np.isinf(viscosidad_estimada):
+            raise ValueError("Valor fuera de rango")
+
+        return float(round(viscosidad_estimada, 2))
+
+    except Exception:
+        # Respaldo de interpolación semilogarítmica
+        try:
+            ln_v1 = np.log(v1)
+            ln_v2 = np.log(v2)
+            slope = (ln_v2 - ln_v1) / (t2_c - t1_c)
+            v_fallback = np.exp(ln_v1 + slope * (t_obj_c - t1_c))
+            return float(round(v_fallback, 2))
+        except Exception:
+            return float(round(v1, 2))
+
+
+def evaluar_clasificacion_viscosidad(viscosidad_cp: float) -> tuple[str, str]:
+    if viscosidad_cp > 500:
+        return (
+            "ALTA VISCOSIDAD",
+            "Riesgo de alta pérdida de carga en oleoductos. Se recomienda dilución con nafta o calentamiento.",
         )
-        clasif_visc, rec_visc = _extraer_tupla_o_valor(
-            invocar_flexible(evaluar_clasificacion_viscosidad, visc_obj),
-            2,
-            "",
+    elif viscosidad_cp > 150:
+        return (
+            "VISCOSIDAD MODERADA",
+            "Apto para transporte estándar, evaluar uso de reductores de fricción (DRA).",
         )
-        clasif_str = str(clasif_visc or "Evaluada")
-        rec_str = str(rec_visc or "")
-
-        st.metric(f"Viscosidad Estimada @ {t_obj_c:.1f} °C", f"{visc_obj:.2f} cP / cSt")
-
-        if visc_obj > 500:
-            st.error(f"🚨 **{clasif_str}** — {rec_str}")
-        elif visc_obj > 150:
-            st.warning(f"⚠️ **{clasif_str}** — {rec_str}")
-        else:
-            st.success(f"✅ **{clasif_str}** — {rec_str}")
-
-    exportar_reportes(
-        [
-            [
-                f"Viscosidad @ {t_obj_c:.1f} °C",
-                f"{visc_obj:.2f}",
-                f"Ref: {v1_ref:.1f}@{t1_ref:.0f}°C / {v2_ref:.1f}@{t2_ref:.0f}°C",
-                clasif_str,
-            ],
-            [
-                "Recomendación Operativa",
-                rec_str or "Sin observación",
-                "Transporte / Bombeo",
-                clasif_str,
-            ],
-        ],
-        "VISCOSIDAD",
-    )
+    else:
+        return (
+            "FLUIDEZ ÓPTIMA",
+            "Excelente bombeabilidad y bajas pérdidas por fricción.",
+        )
